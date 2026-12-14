@@ -1,0 +1,2121 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>sakhalin — чулан</title>
+    <style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: 'Courier New', monospace;
+    background: #1a1410;
+    color: #e4e4e7;
+    overflow-x: hidden;
+    min-height: 100vh;
+}
+
+/* ===== СЦЕНА ЛЕСТНИЦЫ ===== */
+.stairs-scene {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: linear-gradient(180deg, #0a0806 0%, #1a1410 50%, #0a0806 100%);
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    transition: transform 2s ease-in-out, opacity 1s;
+}
+
+.stairs-scene.climbing {
+    transform: translateY(-100%);
+    opacity: 0;
+}
+
+.stairs-scene.hidden { display: none; }
+
+.stairs-walls {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+}
+
+.wall-left, .wall-right {
+    position: absolute;
+    top: 0;
+    width: 25%;
+    height: 100%;
+}
+
+.wall-left {
+    left: 0;
+    background: linear-gradient(90deg, 
+        rgba(15, 10, 5, 1) 0%, 
+        rgba(35, 25, 15, 0.9) 100%);
+}
+
+.wall-right {
+    right: 0;
+    background: linear-gradient(270deg, 
+        rgba(15, 10, 5, 1) 0%, 
+        rgba(35, 25, 15, 0.9) 100%);
+}
+
+.wall-left::before, .wall-right::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: 
+        repeating-linear-gradient(
+            0deg,
+            transparent,
+            transparent 80px,
+            rgba(0, 0, 0, 0.3) 80px,
+            rgba(0, 0, 0, 0.3) 82px
+        );
+}
+
+.stairs-ceiling {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 15%;
+    background: linear-gradient(180deg, #050302 0%, #0a0806 100%);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+}
+
+.stairs-container {
+    width: 100%;
+    max-width: 500px;
+    perspective: 1500px;
+    position: relative;
+    z-index: 10;
+    padding: 0 20px;
+}
+
+.stairs {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    position: relative;
+}
+
+.stair {
+    width: 100%;
+    height: 70px;
+    position: relative;
+    margin-bottom: 0;
+    transform-style: preserve-3d;
+}
+
+.stair-tread {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 45px;
+    background: 
+        repeating-linear-gradient(
+            90deg,
+            transparent,
+            transparent 20px,
+            rgba(0, 0, 0, 0.1) 20px,
+            rgba(0, 0, 0, 0.1) 22px
+        ),
+        linear-gradient(180deg, #5a4535 0%, #4a3828 50%, #3d2f24 100%);
+    border-top: 3px solid #6b5440;
+    border-left: 2px solid #3d2f24;
+    border-right: 2px solid #3d2f24;
+    box-shadow: 
+        0 3px 6px rgba(0, 0, 0, 0.6),
+        inset 0 2px 4px rgba(255, 255, 255, 0.1),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.4);
+    transform: rotateX(55deg);
+    transform-origin: top;
+}
+
+.stair-riser {
+    position: absolute;
+    bottom: 0;
+    left: 2%;
+    right: 2%;
+    height: 25px;
+    background: linear-gradient(180deg, #2a1f18 0%, #1a1410 100%);
+    border-bottom: 2px solid #0a0806;
+    box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.8);
+}
+
+.stair::after {
+    content: '';
+    position: absolute;
+    bottom: -5px;
+    left: 5%;
+    right: 5%;
+    height: 10px;
+    background: rgba(0, 0, 0, 0.5);
+    filter: blur(3px);
+}
+
+.stair:nth-child(1) { opacity: 1; }
+.stair:nth-child(2) { opacity: 0.92; }
+.stair:nth-child(3) { opacity: 0.84; }
+.stair:nth-child(4) { opacity: 0.76; }
+.stair:nth-child(5) { opacity: 0.68; }
+.stair:nth-child(6) { opacity: 0.60; }
+.stair:nth-child(7) { opacity: 0.52; }
+.stair:nth-child(8) { opacity: 0.44; }
+
+.railing {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    background: linear-gradient(90deg, #6b5440 0%, #8b6f47 50%, #6b5440 100%);
+    border-radius: 4px;
+    box-shadow: 2px 0 4px rgba(0, 0, 0, 0.5);
+}
+
+.railing-left { left: 5%; }
+.railing-right { right: 5%; }
+
+.climb-prompt {
+    text-align: center;
+    color: #d4a574;
+    font-size: 1.5rem;
+    margin-bottom: 40px;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+    animation: pulse 2s ease-in-out infinite;
+    position: relative;
+    z-index: 10;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 1; }
+}
+
+.climb-button {
+    padding: 15px 40px;
+    background: linear-gradient(135deg, #8b6f47 0%, #6b5440 100%);
+    border: 2px solid #d4a574;
+    color: #f4e4bc;
+    font-size: 1.2rem;
+    font-family: 'Courier New', monospace;
+    cursor: pointer;
+    border-radius: 8px;
+    margin-bottom: 60px;
+    transition: all 0.3s;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    position: relative;
+    z-index: 10;
+}
+
+.climb-button:hover {
+    background: linear-gradient(135deg, #a0825a 0%, #8b6f47 100%);
+    transform: translateY(-3px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7);
+}
+
+/* ===== ЧУЛАН ===== */
+.attic {
+    min-height: 100vh;
+    position: relative;
+    background: 
+        repeating-linear-gradient(90deg, transparent, transparent 100px, rgba(0,0,0,0.1) 100px, rgba(0,0,0,0.1) 102px),
+        linear-gradient(180deg, #2a1f18 0%, #1a1410 100%);
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 1s;
+}
+
+.attic.visible { opacity: 1; }
+
+.beam {
+    position: absolute;
+    background: linear-gradient(180deg, #3d2f24 0%, #2a1f18 100%);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+}
+
+.beam-horizontal { width: 100%; height: 40px; top: 0; }
+.beam-vertical { width: 30px; height: 100%; }
+.beam-left { left: 0; }
+.beam-right { right: 0; }
+
+/* ===== ЛАМПОЧКА ===== */
+.light-bulb-container {
+    position: fixed;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    cursor: pointer;
+    transition: all 0.3s;
+    opacity: 0;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.light-bulb-container.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.light-bulb-container:hover {
+    transform: translateX(-50%) scale(1.05);
+}
+
+.rope {
+    width: 4px;
+    height: 100px;
+    background: linear-gradient(90deg, #2a1f18 0%, #4a3828 50%, #2a1f18 100%);
+    box-shadow: 1px 0 2px rgba(0, 0, 0, 0.5);
+    position: relative;
+}
+
+.rope::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 8px;
+    height: 15px;
+    background: linear-gradient(180deg, #1a1410 0%, #3d2f24 100%);
+    border-radius: 2px;
+}
+
+.bulb-socket {
+    width: 36px;
+    height: 30px;
+    background: linear-gradient(180deg, 
+        #8b7355 0%, 
+        #a08968 20%, 
+        #8b7355 40%, 
+        #6b5440 60%, 
+        #8b7355 80%, 
+        #5a4535 100%);
+    border-radius: 4px 4px 8px 8px;
+    position: relative;
+    box-shadow: 
+        0 3px 8px rgba(0, 0, 0, 0.6),
+        inset 0 2px 4px rgba(255, 255, 255, 0.2);
+    margin-bottom: -2px;
+    z-index: 2;
+}
+
+.bulb-socket::before {
+    content: '';
+    position: absolute;
+    top: 5px;
+    left: 3px;
+    right: 3px;
+    height: 2px;
+    background: rgba(0, 0, 0, 0.3);
+    box-shadow: 
+        0 6px 0 rgba(0, 0, 0, 0.3),
+        0 12px 0 rgba(0, 0, 0, 0.3),
+        0 18px 0 rgba(0, 0, 0, 0.3);
+}
+
+.bulb {
+    width: 70px;
+    height: 95px;
+    position: relative;
+    margin-top: -5px;
+    z-index: 1;
+}
+
+.bulb-glass {
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(ellipse at 35% 30%, 
+        rgba(255, 255, 255, 0.4) 0%, 
+        rgba(244, 228, 188, 0.3) 30%, 
+        rgba(212, 196, 160, 0.2) 60%, 
+        rgba(180, 160, 130, 0.15) 100%);
+    border-radius: 50% 50% 45% 45% / 60% 60% 40% 40%;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 
+        inset 0 -10px 20px rgba(0, 0, 0, 0.2),
+        inset 5px 5px 15px rgba(255, 255, 255, 0.1),
+        0 5px 15px rgba(0, 0, 0, 0.3);
+    transition: all 0.3s ease;
+}
+
+.bulb-glass::before {
+    content: '';
+    position: absolute;
+    top: 15%;
+    left: 20%;
+    width: 25%;
+    height: 35%;
+    background: radial-gradient(ellipse, 
+        rgba(255, 255, 255, 0.6) 0%, 
+        rgba(255, 255, 255, 0.2) 50%, 
+        transparent 100%);
+    border-radius: 50%;
+    transform: rotate(-20deg);
+}
+
+.filament {
+    position: absolute;
+    top: 30%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 20px;
+    height: 35px;
+}
+
+.filament-wire {
+    position: absolute;
+    bottom: 0;
+    width: 2px;
+    height: 100%;
+    background: linear-gradient(180deg, #666 0%, #888 50%, #666 100%);
+}
+
+.filament-wire.left {
+    left: 30%;
+    transform: rotate(-15deg);
+    transform-origin: bottom;
+}
+
+.filament-wire.right {
+    right: 30%;
+    transform: rotate(15deg);
+    transform-origin: bottom;
+}
+
+.filament-coil {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 12px;
+    height: 15px;
+    border: 2px solid #888;
+    border-radius: 50%;
+    border-bottom: none;
+    background: transparent;
+    transition: all 0.3s ease;
+}
+
+.bulb.on .filament-coil {
+    border-color: #ffdd44;
+    box-shadow: 
+        0 0 10px #ffdd44,
+        0 0 20px #ffaa00,
+        0 0 30px #ff8800;
+    background: rgba(255, 200, 50, 0.3);
+}
+
+.bulb.on .filament-wire {
+    background: linear-gradient(180deg, #ffcc44 0%, #ff9900 100%);
+    box-shadow: 0 0 5px #ffaa00;
+}
+
+.bulb.on .bulb-glass {
+    background: radial-gradient(ellipse at 35% 30%, 
+        rgba(255, 255, 255, 0.9) 0%, 
+        rgba(255, 240, 200, 0.8) 20%, 
+        rgba(255, 220, 150, 0.6) 40%, 
+        rgba(255, 200, 100, 0.4) 60%, 
+        rgba(255, 180, 80, 0.3) 80%, 
+        rgba(255, 160, 60, 0.2) 100%);
+    box-shadow: 
+        inset 0 -10px 20px rgba(255, 150, 50, 0.3),
+        inset 5px 5px 15px rgba(255, 255, 200, 0.4),
+        0 0 30px rgba(255, 200, 100, 0.6),
+        0 0 60px rgba(255, 180, 80, 0.4),
+        0 0 90px rgba(255, 160, 60, 0.3);
+}
+
+@keyframes bulbFlicker {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.97; }
+}
+
+.bulb.flickering-random .bulb-glass {
+    animation: bulbFlicker 0.1s ease;
+}
+
+.light-glow {
+    position: fixed;
+    top: 100px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 1400px;
+    height: 1400px;
+    background: radial-gradient(circle, 
+        rgba(255, 220, 150, 0.2) 0%, 
+        rgba(255, 200, 100, 0.1) 30%, 
+        rgba(255, 180, 80, 0.05) 50%, 
+        transparent 70%);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1.5s ease;
+    z-index: 1;
+}
+
+.light-glow.on {
+    opacity: 1;
+}
+
+.light-glow.flicker {
+    transition: opacity 0.1s ease;
+}
+
+.light-cone {
+    position: fixed;
+    top: 200px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 400px solid transparent;
+    border-right: 400px solid transparent;
+    border-top: 800px solid rgba(255, 220, 150, 0.08);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1.5s ease;
+    z-index: 1;
+    filter: blur(20px);
+}
+
+.light-cone.on {
+    opacity: 1;
+}
+
+.light-cone.flicker {
+    transition: opacity 0.1s ease;
+}
+
+/* ===== ПЫЛЬ ===== */
+.dust-container {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 3;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 1s ease;
+}
+
+.dust-container.active {
+    opacity: 1;
+}
+
+.dust-particle {
+    position: absolute;
+    background: radial-gradient(circle, rgba(255, 240, 200, 0.8) 0%, rgba(255, 220, 150, 0.4) 50%, transparent 100%);
+    border-radius: 50%;
+    pointer-events: none;
+    animation: dustFloat linear infinite;
+}
+
+@keyframes dustFloat {
+    0% {
+        transform: translate(0, 0) rotate(0deg);
+        opacity: 0;
+    }
+    10% {
+        opacity: 0.8;
+    }
+    50% {
+        transform: translate(var(--dx1), var(--dy1)) rotate(180deg);
+    }
+    90% {
+        opacity: 0.6;
+    }
+    100% {
+        transform: translate(var(--dx2), var(--dy2)) rotate(360deg);
+        opacity: 0;
+    }
+}
+
+.attic-content {
+    position: relative;
+    z-index: 10;
+    padding: 200px 50px 100px;
+    opacity: 0;
+    transition: opacity 1.5s;
+    min-height: 100vh;
+}
+
+.attic-content.visible { opacity: 1; }
+
+.floor {
+    position: relative;
+    width: 100%;
+    max-width: 1400px;
+    margin: 0 auto;
+    height: 350px;
+    background: linear-gradient(180deg, 
+        rgba(90, 69, 53, 0.4) 0%, 
+        rgba(74, 56, 40, 0.6) 30%,
+        rgba(42, 31, 24, 0.8) 100%);
+    border-top: 3px solid #5a4535;
+    box-shadow: inset 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.boxes-container {
+    position: absolute;
+    top: 52%;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 100px;
+    width: 100%;
+    perspective: 1200px;
+    z-index: 20;
+}
+
+.box {
+    width: 200px;
+    height: 200px;
+    position: relative;
+    cursor: pointer;
+    transition: all 0.5s ease;
+    transform-style: preserve-3d;
+    transform: rotateY(-20deg) rotateX(0deg);
+}
+
+.box:hover {
+    transform: rotateY(-10deg) rotateX(0deg) translateY(-25px) scale(1.05);
+}
+
+.box-face {
+    position: absolute;
+    width: 200px;
+    height: 200px;
+    border: 2px solid #4a3828;
+}
+
+.box-front {
+    background: 
+        repeating-linear-gradient(90deg, transparent, transparent 30px, rgba(0,0,0,0.05) 30px, rgba(0,0,0,0.05) 32px),
+        linear-gradient(135deg, #a0825a 0%, #8b6f47 50%, #6b5440 100%);
+    transform: translateZ(100px);
+    box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.3), 0 0 10px rgba(0, 0, 0, 0.5);
+}
+
+.box-back {
+    background: 
+        repeating-linear-gradient(90deg, transparent, transparent 30px, rgba(0,0,0,0.08) 30px, rgba(0,0,0,0.08) 32px),
+        linear-gradient(135deg, #6b5440 0%, #5a4535 100%);
+    transform: translateZ(-100px) rotateY(180deg);
+}
+
+.box-left {
+    background: 
+        repeating-linear-gradient(0deg, transparent, transparent 30px, rgba(0,0,0,0.08) 30px, rgba(0,0,0,0.08) 32px),
+        linear-gradient(180deg, #8b6f47 0%, #6b5440 100%);
+    transform: translateX(-100px) rotateY(-90deg);
+}
+
+.box-right {
+    background: 
+        repeating-linear-gradient(0deg, transparent, transparent 30px, rgba(0,0,0,0.08) 30px, rgba(0,0,0,0.08) 32px),
+        linear-gradient(180deg, #8b6f47 0%, #6b5440 100%);
+    transform: translateX(100px) rotateY(90deg);
+}
+
+.box-top {
+    background: 
+        repeating-linear-gradient(90deg, transparent, transparent 30px, rgba(0,0,0,0.05) 30px, rgba(0,0,0,0.05) 32px),
+        linear-gradient(135deg, #b89968 0%, #a0825a 100%);
+    transform: translateY(-100px) rotateX(90deg);
+    box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.2);
+}
+
+.box-bottom {
+    background: #5a4535;
+    transform: translateY(100px) rotateX(-90deg);
+}
+
+.box-top::before {
+    content: '';
+    position: absolute;
+    top: 50%; left: 10%; right: 10%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.4) 20%, rgba(0,0,0,0.4) 80%, transparent 100%);
+}
+
+.box-top::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 15%; right: 15%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.3) 20%, rgba(255,255,255,0.3) 80%, transparent 100%);
+}
+
+.box-tape {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 120px;
+    height: 30px;
+    background: linear-gradient(180deg, rgba(244, 228, 188, 0.7) 0%, rgba(212, 165, 116, 0.6) 50%, rgba(180, 140, 90, 0.5) 100%);
+    border: 1px solid rgba(139, 111, 71, 0.8);
+    border-radius: 2px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), inset 0 1px 2px rgba(255, 255, 255, 0.3);
+}
+
+.box-tape::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(90deg, transparent, transparent 8px, rgba(255,255,255,0.1) 8px, rgba(255,255,255,0.1) 10px);
+}
+
+.box-label {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 1.6rem;
+    font-weight: bold;
+    color: #f4e4bc;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8), -1px -1px 2px rgba(255, 255, 255, 0.1);
+    text-align: center;
+    font-family: 'Courier New', monospace;
+    letter-spacing: 1px;
+    white-space: nowrap;
+}
+
+.box-corner {
+    position: absolute;
+    width: 25px;
+    height: 25px;
+    background: linear-gradient(135deg, #6b5440 0%, #5a4535 100%);
+    border: 2px solid #4a3828;
+}
+
+.box-corner-tl { top: 0; left: 0; }
+.box-corner-tr { top: 0; right: 0; }
+.box-corner-bl { bottom: 0; left: 0; }
+.box-corner-br { bottom: 0; right: 0; }
+
+.box-tag {
+    position: absolute;
+    bottom: 20px; right: 20px;
+    width: 60px;
+    height: 40px;
+    background: linear-gradient(135deg, #f4e4bc 0%, #e8d5a8 100%);
+    border: 2px solid #8b6f47;
+    border-radius: 4px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    transform: rotate(-5deg);
+}
+
+.box-tag::before {
+    content: '';
+    position: absolute;
+    top: 5px; left: 50%;
+    transform: translateX(-50%);
+    width: 8px;
+    height: 8px;
+    background: #4a3828;
+    border-radius: 50%;
+}
+
+.box-tag::after {
+    content: '';
+    position: absolute;
+    top: 18px; left: 10px; right: 10px;
+    height: 1px;
+    background: repeating-linear-gradient(90deg, #8b6f47, #8b6f47 3px, transparent 3px, transparent 6px);
+}
+
+/* ===== МУХА ===== */
+.fly {
+    position: fixed;
+    width: 36px;
+    height: 28px;
+    z-index: 15;
+    cursor: pointer;
+    pointer-events: auto;
+    filter: drop-shadow(1px 2px 2px rgba(0, 0, 0, 0.45));
+}
+
+.fly-inner {
+    width: 100%;
+    height: 100%;
+    animation: flyBob 0.5s ease-in-out infinite;
+}
+
+@keyframes flyBob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+}
+
+.fly svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+/* Машущие крылья */
+.fly .wing {
+    transform-box: fill-box;
+}
+
+.fly .wing-left {
+    transform-origin: 95% 85%;
+    animation: flapLeft 0.09s ease-in-out infinite alternate;
+}
+
+.fly .wing-right {
+    transform-origin: 5% 85%;
+    animation: flapRight 0.09s ease-in-out infinite alternate;
+}
+
+@keyframes flapLeft {
+    from { transform: rotate(18deg); }
+    to { transform: rotate(-22deg); }
+}
+
+@keyframes flapRight {
+    from { transform: rotate(-18deg); }
+    to { transform: rotate(22deg); }
+}
+
+/* Муха прихлопнута */
+.fly.caught {
+    pointer-events: none;
+}
+
+.fly.caught .fly-inner {
+    animation: flySwat 0.7s ease-in forwards;
+}
+
+.fly.caught .wing {
+    animation: none;
+    opacity: 0.4;
+}
+
+@keyframes flySwat {
+    0% { transform: scale(1) rotate(0deg); }
+    25% { transform: scale(1.4) rotate(25deg); }
+    100% { transform: scale(0.3) rotate(140deg) translateY(150px); opacity: 0; }
+}
+
+/* ===== ДОСТИЖЕНИЕ ===== */
+.achievement {
+    position: fixed;
+    bottom: 120px;
+    right: 30px;
+    background: linear-gradient(135deg, #4a3828 0%, #2a1f18 100%);
+    border: 2px solid #d4a574;
+    border-radius: 10px;
+    padding: 15px 20px;
+    color: #f4e4bc;
+    font-family: 'Courier New', monospace;
+    z-index: 3000;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.6), 0 0 20px rgba(212, 165, 116, 0.3);
+    transform: translateX(400px);
+    transition: transform 0.5s ease;
+    max-width: 300px;
+}
+
+.achievement.show {
+    transform: translateX(0);
+}
+
+.achievement-title {
+    font-size: 0.8rem;
+    color: #d4a574;
+    letter-spacing: 2px;
+    margin-bottom: 5px;
+    text-transform: uppercase;
+}
+
+.achievement-text {
+    font-size: 1rem;
+    font-weight: bold;
+}
+
+/* ===== РЕТРО КОНСОЛЬ ===== */
+.retro-console {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    z-index: 500;
+    cursor: pointer;
+    transition: all 0.5s ease;
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.5) translateY(20px);
+}
+
+.retro-console.console-visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: scale(1) translateY(0);
+    animation: consoleGlow 3s ease-in-out infinite;
+}
+
+@keyframes consoleGlow {
+    0%, 100% { filter: drop-shadow(0 0 5px rgba(212, 165, 116, 0.3)); }
+    50% { filter: drop-shadow(0 0 15px rgba(212, 165, 116, 0.6)); }
+}
+
+.retro-console:hover {
+    transform: scale(1.1) rotate(-5deg);
+}
+
+.console-body {
+    width: 140px;
+    height: 90px;
+    background: linear-gradient(135deg, #4a3828 0%, #2a1f18 100%);
+    border: 3px solid #6b5440;
+    border-radius: 10px;
+    position: relative;
+    box-shadow: 
+        0 5px 15px rgba(0, 0, 0, 0.5),
+        inset 0 2px 4px rgba(255, 255, 255, 0.1);
+}
+
+.console-screen {
+    position: absolute;
+    top: 10px;
+    left: 15px;
+    width: 70px;
+    height: 45px;
+    background: #1a1410;
+    border: 2px solid #1a1410;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.console-screen::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 0, 0, 0.3) 2px,
+        rgba(0, 0, 0, 0.3) 4px
+    );
+}
+
+.console-led {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    width: 8px;
+    height: 8px;
+    background: #00ff00;
+    border-radius: 50%;
+    box-shadow: 0 0 10px #00ff00;
+    animation: ledBlink 2s ease-in-out infinite;
+}
+
+@keyframes ledBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+}
+
+.console-buttons {
+    position: absolute;
+    bottom: 10px;
+    right: 15px;
+    display: flex;
+    gap: 5px;
+}
+
+.console-btn {
+    width: 15px;
+    height: 15px;
+    background: #8b6f47;
+    border-radius: 50%;
+    border: 1px solid #4a3828;
+}
+
+.console-dpad {
+    position: absolute;
+    bottom: 12px;
+    left: 15px;
+    width: 35px;
+    height: 35px;
+}
+
+.dpad-h, .dpad-v {
+    position: absolute;
+    background: #6b5440;
+    border-radius: 2px;
+}
+
+.dpad-h {
+    width: 35px;
+    height: 12px;
+    top: 11px;
+    left: 0;
+}
+
+.dpad-v {
+    width: 12px;
+    height: 35px;
+    top: 0;
+    left: 11px;
+}
+
+/* ===== МОДАЛЬНОЕ ОКНО ТЕЛЕВИЗОРА ===== */
+.tv-modal {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.95);
+    z-index: 2000;
+    display: none;
+    justify-content: center;
+    align-items: center;
+}
+
+.tv-modal.active { display: flex; }
+
+.tv-container {
+    position: relative;
+    width: 800px;
+    max-width: 95vw;
+    height: 600px;
+    max-height: 80vh;
+}
+
+.tv-frame {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(135deg, #3d2f24 0%, #2a1f18 100%);
+    border-radius: 30px;
+    padding: 30px;
+    box-shadow: 
+        0 20px 60px rgba(0, 0, 0, 0.8),
+        inset 0 5px 15px rgba(255, 255, 255, 0.1);
+    position: relative;
+}
+
+.tv-screen {
+    width: 100%;
+    height: 100%;
+    background: #000;
+    border-radius: 20px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.8);
+}
+
+.tv-screen::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 0, 0, 0.4) 2px,
+        rgba(0, 0, 0, 0.4) 4px
+    );
+    pointer-events: none;
+    z-index: 10;
+}
+
+.tv-screen::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: radial-gradient(circle, transparent 60%, rgba(0,0,0,0.5) 100%);
+    pointer-events: none;
+    z-index: 11;
+}
+
+.static-noise {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: 
+        repeating-linear-gradient(
+            0deg,
+            transparent,
+            transparent 1px,
+            rgba(255, 255, 255, 0.03) 1px,
+            rgba(255, 255, 255, 0.03) 2px
+        );
+    animation: staticFlicker 0.1s infinite;
+    z-index: 5;
+}
+
+@keyframes staticFlicker {
+    0% { opacity: 0.3; }
+    50% { opacity: 0.5; }
+    100% { opacity: 0.3; }
+}
+
+.scanlines {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(
+        180deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.1) 50%,
+        transparent 100%
+    );
+    animation: scanline 3s linear infinite;
+    z-index: 6;
+}
+
+@keyframes scanline {
+    0% { transform: translateY(-100%); }
+    100% { transform: translateY(100%); }
+}
+
+.tv-content {
+    position: relative;
+    z-index: 7;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #00ff00;
+    font-family: 'Courier New', monospace;
+    padding: 40px 20px 20px;
+}
+
+.loading-text {
+    font-size: 1.8rem;
+    margin-bottom: 20px;
+    text-shadow: 0 0 10px #00ff00;
+    animation: textFlicker 0.5s infinite;
+}
+
+@keyframes textFlicker {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.8; }
+}
+
+.loading-bar {
+    width: 300px;
+    max-width: 80%;
+    height: 20px;
+    background: #1a1410;
+    border: 2px solid #00ff00;
+    border-radius: 3px;
+    overflow: hidden;
+    margin-bottom: 20px;
+}
+
+.loading-fill {
+    height: 100%;
+    background: #00ff00;
+    width: 0%;
+    transition: width 0.1s;
+    box-shadow: 0 0 10px #00ff00;
+}
+
+.tv-close {
+    position: absolute;
+    top: 40px;
+    right: 40px;
+    width: 40px;
+    height: 40px;
+    background: #8b6f47;
+    border: none;
+    border-radius: 50%;
+    color: #f4e4bc;
+    font-size: 1.5rem;
+    cursor: pointer;
+    z-index: 20;
+    transition: all 0.3s;
+}
+
+.tv-close:hover {
+    background: #6b5440;
+    transform: rotate(90deg);
+}
+
+.games-menu {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+}
+
+.games-menu.active {
+    display: flex;
+}
+
+.game-title {
+    font-size: 2rem;
+    text-shadow: 0 0 15px #00ff00;
+    margin-bottom: 20px;
+    text-align: center;
+}
+
+.game-options {
+    display: flex;
+    gap: 30px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.game-option {
+    padding: 20px 30px;
+    background: rgba(0, 255, 0, 0.1);
+    border: 2px solid #00ff00;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-align: center;
+    min-width: 180px;
+}
+
+.game-option:hover {
+    background: rgba(0, 255, 0, 0.3);
+    transform: scale(1.05);
+    box-shadow: 0 0 20px #00ff00;
+}
+
+.game-option h3 {
+    font-size: 1.3rem;
+    margin-bottom: 8px;
+}
+
+.game-option p {
+    font-size: 0.85rem;
+    opacity: 0.7;
+}
+
+.game-screen {
+    display: none;
+    width: 100%;
+    height: 100%;
+    position: relative;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.game-screen.active {
+    display: flex;
+}
+
+.game-header {
+    font-size: 1.1rem;
+    text-shadow: 0 0 10px #00ff00;
+    margin-bottom: 15px;
+    text-align: center;
+    letter-spacing: 2px;
+}
+
+.game-back {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 8px 16px;
+    background: rgba(0, 255, 0, 0.2);
+    border: 2px solid #00ff00;
+    color: #00ff00;
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: 'Courier New', monospace;
+    font-size: 0.9rem;
+    z-index: 15;
+    transition: all 0.3s;
+}
+
+.game-back:hover {
+    background: rgba(0, 255, 0, 0.4);
+}
+
+#snakeCanvas {
+    border: 3px solid #00ff00;
+    box-shadow: 0 0 20px rgba(0, 255, 0, 0.3);
+    background: #000;
+    max-width: 100%;
+}
+
+.snake-score {
+    margin-top: 15px;
+    font-size: 1.2rem;
+    text-shadow: 0 0 10px #00ff00;
+}
+
+.snake-controls {
+    margin-top: 10px;
+    font-size: 0.85rem;
+    opacity: 0.7;
+}
+
+.cobweb {
+    position: fixed;
+    width: 150px;
+    height: 150px;
+    opacity: 0.15;
+    pointer-events: none;
+    z-index: 5;
+}
+
+.cobweb-tl { top: 0; left: 0; }
+.cobweb-tr { top: 0; right: 0; transform: scaleX(-1); }
+
+.info-modal {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.85);
+    z-index: 1000;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    backdrop-filter: blur(5px);
+}
+
+.info-modal.active { display: flex; }
+
+.info-content {
+    background: linear-gradient(135deg, #f4e4bc 0%, #e8d5a8 100%);
+    padding: 50px;
+    border-radius: 8px;
+    max-width: 700px;
+    width: 90%;
+    max-height: 80vh;
+    overflow-y: auto;
+    position: relative;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8), inset 0 2px 4px rgba(255, 255, 255, 0.3);
+    color: #2a1f18;
+    font-family: 'Courier New', monospace;
+}
+
+.info-content::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 28px, rgba(139,111,71,0.1) 28px, rgba(139,111,71,0.1) 29px);
+    pointer-events: none;
+    border-radius: 8px;
+    z-index: 0;
+}
+
+.info-close {
+    position: absolute;
+    top: 20px; right: 20px;
+    width: 40px; height: 40px;
+    background: #8b6f47;
+    border: none;
+    border-radius: 50%;
+    color: #f4e4bc;
+    font-size: 1.5rem;
+    cursor: pointer;
+    transition: all 0.3s;
+    z-index: 10;
+}
+
+.info-close:hover {
+    background: #6b5440;
+    transform: rotate(90deg);
+}
+
+.info-title {
+    font-size: 2.5rem;
+    margin-bottom: 30px;
+    color: #4a3828;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+    position: relative;
+    z-index: 1;
+}
+
+.info-text {
+    font-size: 1.1rem;
+    line-height: 1.8;
+    margin-bottom: 20px;
+    position: relative;
+    z-index: 1;
+}
+
+.info-text strong { color: #8b6f47; }
+
+.info-link {
+    display: inline-block;
+    color: #6b5440;
+    font-weight: bold;
+    text-decoration: none;
+    padding: 8px 16px;
+    background: rgba(139, 111, 71, 0.15);
+    border: 2px solid #8b6f47;
+    border-radius: 6px;
+    margin: 10px 5px 10px 0;
+    transition: all 0.3s;
+    position: relative;
+    z-index: 5;
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+.info-link:hover {
+    background: rgba(139, 111, 71, 0.3);
+    color: #4a3828;
+    transform: translateX(5px);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+}
+
+.info-list {
+    list-style: none;
+    margin: 20px 0;
+    position: relative;
+    z-index: 1;
+}
+
+.info-list li {
+    padding: 10px 0;
+    padding-left: 30px;
+    position: relative;
+    font-size: 1.05rem;
+}
+
+.info-list li::before {
+    content: '▸';
+    position: absolute;
+    left: 0;
+    color: #8b6f47;
+    font-size: 1.3rem;
+}
+
+@media (max-width: 768px) {
+    .attic-content { padding: 180px 20px 60px; }
+    .floor { height: 250px; }
+    .boxes-container { gap: 50px; top: 58%; }
+    .box, .box-face { width: 150px; height: 150px; }
+    .box-front { transform: translateZ(75px); }
+    .box-back { transform: translateZ(-75px) rotateY(180deg); }
+    .box-left { transform: translateX(-75px) rotateY(-90deg); }
+    .box-right { transform: translateX(75px) rotateY(90deg); }
+    .box-top { transform: translateY(-75px) rotateX(90deg); }
+    .box-bottom { transform: translateY(75px) rotateX(-90deg); }
+    .box-label { font-size: 1.2rem; }
+    .info-content { padding: 30px; }
+    .info-title { font-size: 2rem; }
+    
+    .retro-console { bottom: 15px; right: 15px; }
+    .console-body { width: 100px; height: 65px; }
+    .console-screen { width: 50px; height: 32px; top: 7px; left: 10px; }
+    .console-led { top: 10px; right: 10px; width: 6px; height: 6px; }
+    .console-dpad { bottom: 8px; left: 10px; width: 25px; height: 25px; }
+    .dpad-h { width: 25px; height: 8px; top: 8px; }
+    .dpad-v { width: 8px; height: 25px; top: 0; left: 8px; }
+    .console-buttons { bottom: 7px; right: 10px; }
+    .console-btn { width: 10px; height: 10px; }
+    
+    .tv-frame { padding: 15px; }
+    .game-header { font-size: 0.9rem; }
+    .game-title { font-size: 1.5rem; }
+    .loading-text { font-size: 1.3rem; }
+    
+    .wall-left, .wall-right { width: 15%; }
+    .railing-left { left: 16%; }
+    .railing-right { right: 16%; }
+    
+    .bulb { width: 50px; height: 70px; }
+    .bulb-socket { width: 28px; height: 22px; }
+    .rope { height: 70px; }
+    
+    .fly { width: 28px; height: 22px; }
+    .achievement { bottom: 100px; right: 15px; max-width: 250px; }
+}
+    </style>
+</head>
+<body>
+    <!-- Сцена подъема по лестнице -->
+    <div class="stairs-scene" id="stairsScene">
+        <div class="stairs-walls">
+            <div class="wall-left"></div>
+            <div class="wall-right"></div>
+        </div>
+        <div class="stairs-ceiling"></div>
+        
+        <div class="stairs-container">
+            <div class="railing railing-left"></div>
+            <div class="railing railing-right"></div>
+            <div class="stairs">
+                <div class="stair"><div class="stair-tread"></div><div class="stair-riser"></div></div>
+                <div class="stair"><div class="stair-tread"></div><div class="stair-riser"></div></div>
+                <div class="stair"><div class="stair-tread"></div><div class="stair-riser"></div></div>
+                <div class="stair"><div class="stair-tread"></div><div class="stair-riser"></div></div>
+                <div class="stair"><div class="stair-tread"></div><div class="stair-riser"></div></div>
+                <div class="stair"><div class="stair-tread"></div><div class="stair-riser"></div></div>
+                <div class="stair"><div class="stair-tread"></div><div class="stair-riser"></div></div>
+                <div class="stair"><div class="stair-tread"></div><div class="stair-riser"></div></div>
+            </div>
+        </div>
+        <div class="climb-prompt">Поднимись в чулан</div>
+        <button class="climb-button" id="climbButton">Подняться</button>
+    </div>
+
+    <!-- Чулан -->
+    <div class="attic" id="attic">
+        <div class="beam beam-horizontal"></div>
+        <div class="beam beam-vertical beam-left"></div>
+        <div class="beam beam-vertical beam-right"></div>
+
+        <svg class="cobweb cobweb-tl" viewBox="0 0 100 100">
+            <path d="M0,0 Q50,20 100,0 M0,0 Q20,50 0,100 M0,0 L100,100 M0,0 L50,100 M0,0 L100,50" stroke="rgba(255,255,255,0.5)" stroke-width="0.5" fill="none"/>
+        </svg>
+        <svg class="cobweb cobweb-tr" viewBox="0 0 100 100">
+            <path d="M0,0 Q50,20 100,0 M0,0 Q20,50 0,100 M0,0 L100,100 M0,0 L50,100 M0,0 L100,50" stroke="rgba(255,255,255,0.5)" stroke-width="0.5" fill="none"/>
+        </svg>
+
+        <div class="light-bulb-container" id="lightBulb">
+            <div class="rope"></div>
+            <div class="bulb-socket"></div>
+            <div class="bulb" id="bulb">
+                <div class="bulb-glass"></div>
+                <div class="filament">
+                    <div class="filament-wire left"></div>
+                    <div class="filament-wire right"></div>
+                    <div class="filament-coil"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="light-glow" id="lightGlow"></div>
+        <div class="light-cone" id="lightCone"></div>
+
+        <div class="dust-container" id="dustContainer"></div>
+
+        <div class="attic-content" id="atticContent">
+            <div class="floor" id="floor"></div>
+            
+            <div class="boxes-container">
+                <div class="box" data-box="about">
+                    <div class="box-face box-front">
+                        <div class="box-corner box-corner-tl"></div>
+                        <div class="box-corner box-corner-tr"></div>
+                        <div class="box-corner box-corner-bl"></div>
+                        <div class="box-corner box-corner-br"></div>
+                        <div class="box-tag"></div>
+                        <div class="box-label">Обо мне</div>
+                    </div>
+                    <div class="box-face box-back"></div>
+                    <div class="box-face box-left"></div>
+                    <div class="box-face box-right"></div>
+                    <div class="box-face box-top"><div class="box-tape"></div></div>
+                    <div class="box-face box-bottom"></div>
+                </div>
+                
+                <div class="box" data-box="studhub">
+                    <div class="box-face box-front">
+                        <div class="box-corner box-corner-tl"></div>
+                        <div class="box-corner box-corner-tr"></div>
+                        <div class="box-corner box-corner-bl"></div>
+                        <div class="box-corner box-corner-br"></div>
+                        <div class="box-tag"></div>
+                        <div class="box-label">StudHub</div>
+                    </div>
+                    <div class="box-face box-back"></div>
+                    <div class="box-face box-left"></div>
+                    <div class="box-face box-right"></div>
+                    <div class="box-face box-top"><div class="box-tape"></div></div>
+                    <div class="box-face box-bottom"></div>
+                </div>
+                
+                <div class="box" data-box="portfolio">
+                    <div class="box-face box-front">
+                        <div class="box-corner box-corner-tl"></div>
+                        <div class="box-corner box-corner-tr"></div>
+                        <div class="box-corner box-corner-bl"></div>
+                        <div class="box-corner box-corner-br"></div>
+                        <div class="box-tag"></div>
+                        <div class="box-label">Этот сайт</div>
+                    </div>
+                    <div class="box-face box-back"></div>
+                    <div class="box-face box-left"></div>
+                    <div class="box-face box-right"></div>
+                    <div class="box-face box-top"><div class="box-tape"></div></div>
+                    <div class="box-face box-bottom"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ретро консоль -->
+    <div class="retro-console" id="retroConsole">
+        <div class="console-body">
+            <div class="console-screen"></div>
+            <div class="console-led"></div>
+            <div class="console-dpad">
+                <div class="dpad-h"></div>
+                <div class="dpad-v"></div>
+            </div>
+            <div class="console-buttons">
+                <div class="console-btn"></div>
+                <div class="console-btn"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Достижение -->
+    <div class="achievement" id="achievement">
+        <div class="achievement-title">Достижение разблокировано</div>
+        <div class="achievement-text" id="achievementText"></div>
+    </div>
+
+    <div class="info-modal" id="infoModal">
+        <div class="info-content">
+            <button class="info-close" id="infoClose">×</button>
+            <div id="infoBody"></div>
+        </div>
+    </div>
+
+    <!-- Модальное окно телевизора -->
+    <div class="tv-modal" id="tvModal">
+        <div class="tv-container">
+            <div class="tv-frame">
+                <div class="tv-screen">
+                    <div class="static-noise"></div>
+                    <div class="scanlines"></div>
+                    
+                    <button class="tv-close" id="tvClose">×</button>
+                    
+                    <div class="tv-content" id="tvContent">
+                        <div id="loadingScreen">
+                            <div class="loading-text">ЗАГРУЗКА...</div>
+                            <div class="loading-bar">
+                                <div class="loading-fill" id="loadingFill"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="games-menu" id="gamesMenu">
+                            <div class="game-title">ВЫБЕРИ ИГРУ</div>
+                            <div class="game-options">
+                                <div class="game-option" data-game="snake">
+                                    <h3>ЗМЕЙКА</h3>
+                                    <p>Классика</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="game-screen" id="snakeGame">
+                            <button class="game-back" id="snakeBack">← НАЗАД</button>
+                            <div class="game-header">ЗМЕЙКА</div>
+                            <canvas id="snakeCanvas" width="400" height="400"></canvas>
+                            <div class="snake-score">Счёт: <span id="snakeScore">0</span></div>
+                            <div class="snake-controls">Стрелки для управления</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+// ===== ОСНОВНЫЕ ЭЛЕМЕНТЫ =====
+const stairsScene = document.getElementById('stairsScene');
+const climbButton = document.getElementById('climbButton');
+const attic = document.getElementById('attic');
+const lightBulb = document.getElementById('lightBulb');
+const retroConsole = document.getElementById('retroConsole');
+const dustContainer = document.getElementById('dustContainer');
+const achievement = document.getElementById('achievement');
+const achievementText = document.getElementById('achievementText');
+
+// ===== ПОДЪЕМ ПО ЛЕСТНИЦЕ =====
+climbButton.addEventListener('click', () => {
+    stairsScene.classList.add('climbing');
+    setTimeout(() => {
+        stairsScene.classList.add('hidden');
+        attic.classList.add('visible');
+        lightBulb.classList.add('active');
+    }, 2000);
+});
+
+// ===== ЛАМПОЧКА =====
+const bulb = document.getElementById('bulb');
+const lightGlow = document.getElementById('lightGlow');
+const lightCone = document.getElementById('lightCone');
+const atticContent = document.getElementById('atticContent');
+let lightOn = false;
+let flickerInterval = null;
+
+lightBulb.addEventListener('click', () => {
+    lightOn = !lightOn;
+    
+    if (lightOn) {
+        bulb.classList.add('flickering');
+        setTimeout(() => bulb.classList.remove('flickering'), 800);
+        
+        bulb.classList.add('on');
+        lightGlow.classList.add('on');
+        lightCone.classList.add('on');
+        
+        setTimeout(() => {
+            atticContent.classList.add('visible');
+            dustContainer.classList.add('active');
+            createDust();
+            retroConsole.classList.add('console-visible');
+            setTimeout(spawnFly, 1500);
+            startRandomFlicker();
+        }, 500);
+    } else {
+        bulb.classList.remove('on');
+        lightGlow.classList.remove('on');
+        lightCone.classList.remove('on');
+        atticContent.classList.remove('visible');
+        dustContainer.classList.remove('active');
+        retroConsole.classList.remove('console-visible');
+        stopRandomFlicker();
+        removeFly();
+    }
+});
+
+// ===== СЛУЧАЙНОЕ МЕРЦАНИЕ =====
+function startRandomFlicker() {
+    flickerInterval = setInterval(() => {
+        if (Math.random() < 0.15) {
+            doFlicker();
+        }
+    }, 3000);
+}
+
+function stopRandomFlicker() {
+    if (flickerInterval) {
+        clearInterval(flickerInterval);
+        flickerInterval = null;
+    }
+}
+
+function doFlicker() {
+    const flickers = 2 + Math.floor(Math.random() * 3);
+    let count = 0;
+    
+    const flickerLoop = setInterval(() => {
+        lightGlow.classList.add('flicker');
+        lightCone.classList.add('flicker');
+        bulb.classList.add('flickering-random');
+        
+        const opacity = 0.3 + Math.random() * 0.4;
+        lightGlow.style.opacity = opacity;
+        lightCone.style.opacity = opacity * 0.5;
+        
+        setTimeout(() => {
+            lightGlow.classList.remove('flicker');
+            lightCone.classList.remove('flicker');
+            bulb.classList.remove('flickering-random');
+            lightGlow.style.opacity = '';
+            lightCone.style.opacity = '';
+        }, 80 + Math.random() * 100);
+        
+        count++;
+        if (count >= flickers) {
+            clearInterval(flickerLoop);
+        }
+    }, 150);
+}
+
+// ===== ПЫЛЬ =====
+function createDust() {
+    dustContainer.innerHTML = '';
+    const particleCount = 50;
+    
+    for (let i = 0; i < particleCount; i++) {
+        setTimeout(() => {
+            const particle = document.createElement('div');
+            particle.className = 'dust-particle';
+            
+            const size = 2 + Math.random() * 4;
+            particle.style.width = size + 'px';
+            particle.style.height = size + 'px';
+            
+            const startX = 40 + Math.random() * 20;
+            const startY = 20 + Math.random() * 60;
+            particle.style.left = startX + '%';
+            particle.style.top = startY + '%';
+            
+            const dx1 = (Math.random() - 0.5) * 150;
+            const dy1 = (Math.random() - 0.5) * 100;
+            const dx2 = (Math.random() - 0.5) * 200;
+            const dy2 = (Math.random() - 0.5) * 150;
+            
+            particle.style.setProperty('--dx1', dx1 + 'px');
+            particle.style.setProperty('--dy1', dy1 + 'px');
+            particle.style.setProperty('--dx2', dx2 + 'px');
+            particle.style.setProperty('--dy2', dy2 + 'px');
+            
+            const duration = 8 + Math.random() * 12;
+            const delay = Math.random() * 10;
+            particle.style.animationDuration = duration + 's';
+            particle.style.animationDelay = delay + 's';
+            
+            dustContainer.appendChild(particle);
+        }, i * 100);
+    }
+}
+
+// ===== МУХА =====
+let flyEl = null;
+let flyX = 0, flyY = 0;
+let flyTargetX = 0, flyTargetY = 0;
+let flyCaught = false;
+let flyActive = false;
+let flyPauseUntil = 0;
+let flyFlip = 1;
+
+function spawnFly() {
+    if (flyEl) return;
+    
+    flyEl = document.createElement('div');
+    flyEl.className = 'fly';
+    flyEl.innerHTML = `
+        <div class="fly-inner">
+            <svg viewBox="0 0 40 30" xmlns="http://www.w3.org/2000/svg">
+                <!-- Крылья (машут) -->
+                <ellipse class="wing wing-left" cx="12" cy="10" rx="9" ry="4.5" 
+                    fill="rgba(210, 230, 255, 0.45)" stroke="rgba(255,255,255,0.35)" stroke-width="0.5"/>
+                <ellipse class="wing wing-right" cx="28" cy="10" rx="9" ry="4.5" 
+                    fill="rgba(210, 230, 255, 0.45)" stroke="rgba(255,255,255,0.35)" stroke-width="0.5"/>
+                <!-- Тело -->
+                <ellipse cx="20" cy="17" rx="7" ry="5.5" fill="#3d3d3d"/>
+                <ellipse cx="20" cy="19" rx="5" ry="3.5" fill="#2a2a2a"/>
+                <!-- Голова -->
+                <circle cx="20" cy="10" r="4" fill="#262626"/>
+                <!-- Глаза -->
+                <circle cx="18.3" cy="9" r="1.6" fill="#a33434"/>
+                <circle cx="21.7" cy="9" r="1.6" fill="#a33434"/>
+                <!-- Лапки -->
+                <path d="M 15 21 L 13 25 M 20 22 L 20 26 M 25 21 L 27 25" 
+                    stroke="#1a1a1a" stroke-width="1" fill="none"/>
+            </svg>
+        </div>
+    `;
+    
+    // Старт с центра экрана
+    flyX = window.innerWidth / 2;
+    flyY = window.innerHeight / 2;
+    pickFlyTarget();
+    
+    flyEl.style.left = flyX + 'px';
+    flyEl.style.top = flyY + 'px';
+    
+    flyEl.addEventListener('click', catchFly);
+    
+    document.body.appendChild(flyEl);
+    flyActive = true;
+    flyCaught = false;
+    
+    requestAnimationFrame(updateFly);
+}
+
+function removeFly() {
+    if (flyEl) {
+        flyEl.remove();
+        flyEl = null;
+        flyActive = false;
+        flyCaught = false;
+    }
+}
+
+// Выбор новой точки полёта
+function pickFlyTarget() {
+    const margin = 60;
+    
+    // 25% шанс полететь к лампочке (мухи любят свет!)
+    if (lightOn && Math.random() < 0.25) {
+        flyTargetX = window.innerWidth / 2 + (Math.random() - 0.5) * 160;
+        flyTargetY = 140 + Math.random() * 120;
+    } else {
+        flyTargetX = margin + Math.random() * (window.innerWidth - margin * 2);
+        flyTargetY = 80 + Math.random() * (window.innerHeight - 160);
+    }
+}
+
+function updateFly() {
+    if (!flyActive || !flyEl) return;
+    
+    const now = Date.now();
+    
+    if (now > flyPauseUntil && !flyCaught) {
+        const dx = flyTargetX - flyX;
+        const dy = flyTargetY - flyY;
+        
+        // Плавное, но быстрое движение
+        flyX += dx * 0.055;
+        flyY += dy * 0.055;
+        
+        // Разворот по направлению полёта
+        if (Math.abs(dx) > 2) {
+            flyFlip = dx < 0 ? -1 : 1;
+        }
+        
+        // Долетел — выбирает новую точку
+        if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
+            pickFlyTarget();
+        }
+        
+        // Случайная смена направления (дёрганый полёт мухи)
+        if (Math.random() < 0.012) {
+            pickFlyTarget();
+        }
+        
+        // Иногда зависает в воздухе
+        if (Math.random() < 0.003) {
+            flyPauseUntil = now + 300 + Math.random() * 600;
+        }
+    }
+    
+    flyEl.style.left = flyX + 'px';
+    flyEl.style.top = flyY + 'px';
+    
+    // Наклон по вертикали + разворот по горизонтали
+    const tilt = Math.max(-15, Math.min(15, (flyTargetY - flyY) * 0.08));
+    flyEl.style.transform = `scaleX(${flyFlip}) rotate(${tilt * flyFlip}deg)`;
+    
+    requestAnimationFrame(updateFly);
+}
+
+// Муха убегает от курсора
+document.addEventListener('mousemove', (e) => {
+    if (!flyActive || !flyEl || flyCaught) return;
+    
+    const flyRect = flyEl.getBoundingClientRect();
+    const flyCenterX = flyRect.left + flyRect.width / 2;
+    const flyCenterY = flyRect.top + flyRect.height / 2;
+    
+    const distX = e.clientX - flyCenterX;
+    const distY = e.clientY - flyCenterY;
+    const distance = Math.sqrt(distX * distX + distY * distY);
+    
+    if (distance < 110) {
+        const margin = 40;
+        const escapeX = flyX - distX * 3;
+        const escapeY = flyY - distY * 3;
+        
+        flyTargetX = Math.max(margin, Math.min(window.innerWidth - margin, escapeX));
+        flyTargetY = Math.max(60, Math.min(window.innerHeight - 60, escapeY));
+        flyPauseUntil = 0;
+    }
+});
+
+function catchFly(e) {
+    e.stopPropagation();
+    if (flyCaught || !flyEl) return;
+    
+    flyCaught = true;
+    flyEl.classList.add('caught');
+    
+    setTimeout(() => {
+        showAchievement('🪰 Охотник за мухами', 'Ты прихлопнул муху в чулане!');
+        removeFly();
+        
+        // Новая муха прилетает через 8 секунд
+        setTimeout(() => {
+            if (lightOn) spawnFly();
+        }, 8000);
+    }, 700);
+}
+
+// ===== ДОСТИЖЕНИЯ =====
+function showAchievement(title, text) {
+    achievement.querySelector('.achievement-title').textContent = title;
+    achievementText.textContent = text;
+    achievement.classList.add('show');
+    
+    setTimeout(() => {
+        achievement.classList.remove('show');
+    }, 4000);
+}
+
+// ===== КОРОБКИ С ССЫЛКАМИ =====
+const boxes = document.querySelectorAll('.box');
+const infoModal = document.getElementById('infoModal');
+const infoClose = document.getElementById('infoClose');
+const infoBody = document.getElementById('infoBody');
+
+const boxContent = {
+    about: `<h2 class="info-title">Обо мне</h2>
+        <p class="info-text">Привет! Меня зовут <strong>Звездин Егор Александрович</strong>. Я увлечён разработкой веб-проектов и созданием полезных IT-решений.</p>
+        <p class="info-text">За моими плечами — реальные проекты: от платформ для образования до персональных сайтов. Каждый проект — это вызов, который я превращаю в работающий продукт.</p>
+        <p class="info-text">Верю, что хороший код — это не только про технологии, но и про идею, которая стоит за ним.</p>
+        <a class="info-link" href="https://vk.ru/dedinsssid" target="_blank" rel="noopener">📱 Мой ВКонтакте</a>`,
+    studhub: `<h2 class="info-title">StudHub</h2>
+        <p class="info-text">Платформа краудфандинга для образовательных проектов и студенческих инициатив.</p>
+        <ul class="info-list"><li>Система сбора средств</li><li>Каталог проектов</li><li>Поддержка авторов</li><li>Удобный интерфейс</li></ul>
+        <a class="info-link" href="http://studhub-oi.ru/" target="_blank" rel="noopener">🌐 Перейти на сайт</a>`,
+    portfolio: `<h2 class="info-title">Этот сайт</h2>
+        <p class="info-text">Персональный сайт-портфолио, который вы сейчас просматриваете. Создан с нуля.</p>
+        <ul class="info-list"><li>Дизайн в стиле чулана</li><li>Интерактивная лампочка</li><li>Подъем по лестнице</li><li>Объёмные 3D коробки</li><li>Ретро консоль с играми</li><li>Летающая муха</li></ul>`
+};
+
+boxes.forEach(box => {
+    box.addEventListener('click', () => {
+        infoBody.innerHTML = boxContent[box.dataset.box];
+        infoModal.classList.add('active');
+        
+        const links = infoBody.querySelectorAll('.info-link');
+        links.forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const url = link.getAttribute('href');
+                window.open(url, '_blank');
+            });
+        });
+    });
+});
+
+infoClose.addEventListener('click', () => infoModal.classList.remove('active'));
+infoModal.addEventListener('click', (e) => {
+    if (e.target === infoModal) infoModal.classList.remove('active');
+});
+
+// ===== РЕТРО КОНСОЛЬ И ТЕЛЕВИЗОР =====
+const tvModal = document.getElementById('tvModal');
+const tvClose = document.getElementById('tvClose');
+const loadingScreen = document.getElementById('loadingScreen');
+const loadingFill = document.getElementById('loadingFill');
+const gamesMenu = document.getElementById('gamesMenu');
+const snakeGame = document.getElementById('snakeGame');
+
+retroConsole.addEventListener('click', () => {
+    tvModal.classList.add('active');
+    startLoading();
+});
+
+tvClose.addEventListener('click', () => {
+    tvModal.classList.remove('active');
+    resetTV();
+});
+
+function startLoading() {
+    loadingScreen.style.display = 'block';
+    gamesMenu.classList.remove('active');
+    snakeGame.classList.remove('active');
+    
+    let progress = 0;
+    const interval = setInterval(() => {
+        progress += Math.random() * 15;
+        if (progress >= 100) {
+            progress = 100;
+            clearInterval(interval);
+            setTimeout(() => {
+                loadingScreen.style.display = 'none';
+                gamesMenu.classList.add('active');
+            }, 500);
+        }
+        loadingFill.style.width = progress + '%';
+    }, 200);
+}
+
+function resetTV() {
+    loadingScreen.style.display = 'block';
+    gamesMenu.classList.remove('active');
+    snakeGame.classList.remove('active');
+    loadingFill.style.width = '0%';
+    if (snakeInterval) clearInterval(snakeInterval);
+}
+
+document.querySelectorAll('.game-option').forEach(option => {
+    option.addEventListener('click', () => {
+        const game = option.dataset.game;
+        gamesMenu.classList.remove('active');
+        
+        if (game === 'snake') {
+            snakeGame.classList.add('active');
+            initSnake();
+        }
+    });
+});
+
+document.getElementById('snakeBack').addEventListener('click', () => {
+    snakeGame.classList.remove('active');
+    gamesMenu.classList.add('active');
+    if (snakeInterval) clearInterval(snakeInterval);
+});
+
+// ===== ЗМЕЙКА =====
+let snake, food, direction, snakeInterval, snakeScore;
+const canvas = document.getElementById('snakeCanvas');
+const ctx = canvas.getContext('2d');
+
+function initSnake() {
+    snake = [{x: 200, y: 200}];
+    food = {x: 100, y: 100};
+    direction = 'right';
+    snakeScore = 0;
+    document.getElementById('snakeScore').textContent = snakeScore;
+    
+    if (snakeInterval) clearInterval(snakeInterval);
+    snakeInterval = setInterval(updateSnake, 100);
+}
+
+function updateSnake() {
+    const head = {...snake[0]};
+    
+    if (direction === 'up') head.y -= 20;
+    else if (direction === 'down') head.y += 20;
+    else if (direction === 'left') head.x -= 20;
+    else if (direction === 'right') head.x += 20;
+    
+    if (head.x < 0 || head.x >= 400 || head.y < 0 || head.y >= 400) {
+        clearInterval(snakeInterval);
+        alert('Game Over! Счёт: ' + snakeScore);
+        initSnake();
+        return;
+    }
+    
+    for (let segment of snake) {
+        if (head.x === segment.x && head.y === segment.y) {
+            clearInterval(snakeInterval);
+            alert('Game Over! Счёт: ' + snakeScore);
+            initSnake();
+            return;
+        }
+    }
+    
+    snake.unshift(head);
+    
+    if (head.x === food.x && head.y === food.y) {
+        snakeScore += 10;
+        document.getElementById('snakeScore').textContent = snakeScore;
+        food = {
+            x: Math.floor(Math.random() * 20) * 20,
+            y: Math.floor(Math.random() * 20) * 20
+        };
+    } else {
+        snake.pop();
+    }
+    
+    drawSnake();
+}
+
+function drawSnake() {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, 400, 400);
+    
+    ctx.fillStyle = '#00ff00';
+    for (let segment of snake) {
+        ctx.fillRect(segment.x, segment.y, 18, 18);
+    }
+    
+    ctx.fillStyle = '#ff0000';
+    ctx.fillRect(food.x, food.y, 18, 18);
+}
+
+document.addEventListener('keydown', (e) => {
+    if (!snakeGame.classList.contains('active')) return;
+    
+    if (e.key === 'ArrowUp' && direction !== 'down') direction = 'up';
+    else if (e.key === 'ArrowDown' && direction !== 'up') direction = 'down';
+    else if (e.key === 'ArrowLeft' && direction !== 'right') direction = 'left';
+    else if (e.key === 'ArrowRight' && direction !== 'left') direction = 'right';
+});
+    </script>
+</body>
+</html>

@@ -763,7 +763,6 @@ body {
     overflow: visible;
 }
 
-/* Машущие крылья */
 .fly .wing {
     transform-box: fill-box;
 }
@@ -788,7 +787,6 @@ body {
     to { transform: rotate(22deg); }
 }
 
-/* Муха прихлопнута */
 .fly.caught {
     pointer-events: none;
 }
@@ -1776,27 +1774,21 @@ function spawnFly() {
     flyEl.innerHTML = `
         <div class="fly-inner">
             <svg viewBox="0 0 40 30" xmlns="http://www.w3.org/2000/svg">
-                <!-- Крылья (машут) -->
                 <ellipse class="wing wing-left" cx="12" cy="10" rx="9" ry="4.5" 
                     fill="rgba(210, 230, 255, 0.45)" stroke="rgba(255,255,255,0.35)" stroke-width="0.5"/>
                 <ellipse class="wing wing-right" cx="28" cy="10" rx="9" ry="4.5" 
                     fill="rgba(210, 230, 255, 0.45)" stroke="rgba(255,255,255,0.35)" stroke-width="0.5"/>
-                <!-- Тело -->
                 <ellipse cx="20" cy="17" rx="7" ry="5.5" fill="#3d3d3d"/>
                 <ellipse cx="20" cy="19" rx="5" ry="3.5" fill="#2a2a2a"/>
-                <!-- Голова -->
                 <circle cx="20" cy="10" r="4" fill="#262626"/>
-                <!-- Глаза -->
                 <circle cx="18.3" cy="9" r="1.6" fill="#a33434"/>
                 <circle cx="21.7" cy="9" r="1.6" fill="#a33434"/>
-                <!-- Лапки -->
                 <path d="M 15 21 L 13 25 M 20 22 L 20 26 M 25 21 L 27 25" 
                     stroke="#1a1a1a" stroke-width="1" fill="none"/>
             </svg>
         </div>
     `;
     
-    // Старт с центра экрана
     flyX = window.innerWidth / 2;
     flyY = window.innerHeight / 2;
     pickFlyTarget();
@@ -1822,11 +1814,9 @@ function removeFly() {
     }
 }
 
-// Выбор новой точки полёта
 function pickFlyTarget() {
     const margin = 60;
     
-    // 25% шанс полететь к лампочке (мухи любят свет!)
     if (lightOn && Math.random() < 0.25) {
         flyTargetX = window.innerWidth / 2 + (Math.random() - 0.5) * 160;
         flyTargetY = 140 + Math.random() * 120;
@@ -1845,26 +1835,21 @@ function updateFly() {
         const dx = flyTargetX - flyX;
         const dy = flyTargetY - flyY;
         
-        // Плавное, но быстрое движение
         flyX += dx * 0.055;
         flyY += dy * 0.055;
         
-        // Разворот по направлению полёта
         if (Math.abs(dx) > 2) {
             flyFlip = dx < 0 ? -1 : 1;
         }
         
-        // Долетел — выбирает новую точку
         if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
             pickFlyTarget();
         }
         
-        // Случайная смена направления (дёрганый полёт мухи)
         if (Math.random() < 0.012) {
             pickFlyTarget();
         }
         
-        // Иногда зависает в воздухе
         if (Math.random() < 0.003) {
             flyPauseUntil = now + 300 + Math.random() * 600;
         }
@@ -1873,14 +1858,12 @@ function updateFly() {
     flyEl.style.left = flyX + 'px';
     flyEl.style.top = flyY + 'px';
     
-    // Наклон по вертикали + разворот по горизонтали
     const tilt = Math.max(-15, Math.min(15, (flyTargetY - flyY) * 0.08));
     flyEl.style.transform = `scaleX(${flyFlip}) rotate(${tilt * flyFlip}deg)`;
     
     requestAnimationFrame(updateFly);
 }
 
-// Муха убегает от курсора
 document.addEventListener('mousemove', (e) => {
     if (!flyActive || !flyEl || flyCaught) return;
     
@@ -1914,7 +1897,6 @@ function catchFly(e) {
         showAchievement('🪰 Охотник за мухами', 'Ты прихлопнул муху в чулане!');
         removeFly();
         
-        // Новая муха прилетает через 8 секунд
         setTimeout(() => {
             if (lightOn) spawnFly();
         }, 8000);
@@ -1940,9 +1922,10 @@ const infoBody = document.getElementById('infoBody');
 
 const boxContent = {
     about: `<h2 class="info-title">Обо мне</h2>
-        <p class="info-text">Привет! Меня зовут <strong>Звездин Егор Александрович</strong>. Я увлечён разработкой веб-проектов и созданием полезных IT-решений.</p>
-        <p class="info-text">За моими плечами — реальные проекты: от платформ для образования до персональных сайтов. Каждый проект — это вызов, который я превращаю в работающий продукт.</p>
-        <p class="info-text">Верю, что хороший код — это не только про технологии, но и про идею, которая стоит за ним.</p>
+        <p class="info-text">Привет! Меня зовут <strong>Звездин Егор Александрович</strong>, и я родом из <strong>Калининграда</strong> — самого западного города России.</p>
+        <p class="info-text">Я увлечён разработкой веб-проектов и созданием полезных IT-решений. За моими плечами — реальные проекты: от платформ для образования до персональных сайтов. Каждый проект — это вызов, который я превращаю в работающий продукт.</p>
+        <p class="info-text">Я <strong>довольно общительный и открытый человек</strong>: легко нахожу общий язык с новыми людьми, люблю обсуждать идеи, обмениваться опытом и учиться чему-то новому. Для меня IT — это в первую очередь про людей и совместное творчество.</p>
+        <p class="info-text">Я <strong>готов сотрудничать со всеми</strong>: если у тебя есть интересный проект, предложение или просто желание пообщаться на темы IT — пиши, я всегда открыт к новым знакомствам и совместной работе!</p>
         <a class="info-link" href="https://vk.ru/dedinsssid" target="_blank" rel="noopener">📱 Мой ВКонтакте</a>`,
     studhub: `<h2 class="info-title">StudHub</h2>
         <p class="info-text">Платформа краудфандинга для образовательных проектов и студенческих инициатив.</p>
